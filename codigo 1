@@ -1,0 +1,86 @@
+# Importa as funções Flask, jsonify e request
+from flask import Flask, jsonify, request
+
+# Cria uma instância da aplicação Flask
+app = Flask(__name__)
+
+# Dados iniciais (simulação de banco de dados)
+# Lista de produtos armazenados em memória
+produtos = [
+    {"id": 1, "nome": "Camiseta", "preco": 50.00},
+    {"id": 2, "nome": "Tênis", "preco": 120.00}
+]
+
+# Rota para listar todos os produtos (GET)
+# Quando uma requisição GET for feita para /produtos,
+# a função listar_produtos será executada
+@app.route('/produtos', methods=['GET'])
+def listar_produtos():
+
+    # Retorna a lista de produtos em formato JSON
+    return jsonify(produtos)
+
+# Rota para adicionar um novo produto (POST)
+# Quando uma requisição POST for feita para /produtos,
+# a função adicionar_produto será executada
+@app.route('/produtos', methods=['POST'])
+def adicionar_produto():
+
+    # Obtém os dados enviados no corpo da requisição em formato JSON
+    novo_produto = request.get_json()
+
+    # Adiciona o novo produto à lista de produtos
+    produtos.append(novo_produto)
+
+    # Retorna uma mensagem de sucesso e o código HTTP 201 (Created)
+    return jsonify({"mensagem": "Produto adicionado com sucesso!"}), 201
+
+# Rota para atualizar um produto existente (PUT)
+# O parâmetro <int:id> representa o ID do produto na URL
+@app.route('/produtos/<int:id>', methods=['PUT'])
+def atualizar_produto(id):
+
+    # Procura o produto na lista utilizando o ID informado
+    produto = next((p for p in produtos if p['id'] == id), None)
+
+    # Verifica se o produto foi encontrado
+    if produto is None:
+
+        # Retorna erro 404 caso o produto não exista
+        return jsonify({"erro": "Produto não encontrado!"}), 404
+
+    # Obtém os dados atualizados enviados pelo cliente
+    dados_atualizados = request.get_json()
+
+    # Atualiza os dados do produto encontrado
+    produto.update(dados_atualizados)
+
+    # Retorna mensagem de sucesso
+    return jsonify({"mensagem": "Produto atualizado com sucesso!"})
+
+# Rota para remover um produto (DELETE)
+# O parâmetro <int:id> representa o ID do produto que será removido
+@app.route('/produtos/<int:id>', methods=['DELETE'])
+def remover_produto(id):
+
+    # Procura o produto na lista utilizando o ID informado
+    produto = next((p for p in produtos if p['id'] == id), None)
+
+    # Verifica se o produto foi encontrado
+    if produto is None:
+
+        # Retorna erro 404 caso o produto não exista
+        return jsonify({"erro": "Produto não encontrado!"}), 404
+
+    # Remove o produto da lista
+    produtos.remove(produto)
+
+    # Retorna mensagem de sucesso
+    return jsonify({"mensagem": "Produto removido com sucesso!"})
+
+# Executa a aplicação
+# Verifica se o arquivo está sendo executado diretamente
+if __name__ == '__main__':
+
+    # Inicia o servidor Flask em modo de depuração
+    app.run(debug=True)
