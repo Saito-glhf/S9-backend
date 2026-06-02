@@ -1,0 +1,151 @@
+# Importa as funções necessárias do Flask
+from flask import Flask, jsonify, request, make_response
+
+# Importa a biblioteca JWT para criação e validação de tokens
+import jwt
+
+# Importa recursos para manipulação de datas e horários
+import datetime
+
+# Importa wraps para preservar as informações da função original
+from functools import wraps
+
+# Cria a aplicação Flask
+app = Flask(__name__)
+
+# Chave secreta utilizada para assinar e validar os tokens JWT
+app.config['SECRET_KEY'] = 'minha_chave_secreta'
+
+
+# Função para verificar o token JWT
+def token_requerido(f):
+
+    # Preserva os metadados da função original
+    @wraps(f)
+    def decorator(*args, **kwargs):
+
+        # Obtém o token enviado no cabeçalho da requisição
+        token = request.headers.get('x-access-token')
+
+        # Verifica se o token foi enviado
+        if not token:
+            return jsonify({
+                'mensagem': 'Token de acesso é necessário!'
+            }), 401
+
+        try:
+            # Decodifica e valida o token usando a chave secreta
+            dados = jwt.decode(
+                token,
+                app.config['SECRET_KEY'],
+                algorithms=["HS256"]
+            )
+
+            # Armazena os dados do usuário para uso posterior
+            request.user_data = dados
+
+        except:
+            # Retorna erro caso o token seja inválido
+            return jsonify({
+                'mensagem': 'Token inválido!'
+            }), 401
+
+        # Executa a função protegida
+        return f(*args, **kwargs)
+
+    return decorator
+
+
+# Rota para gerar o token JWT (Autenticação)
+@app.route('/login', methods=['POST'])
+def login():
+
+    # Recebe os dados enviados pelo cliente
+    dados = request.get_json()
+
+    # Verifica se usuário e senha estão corretos
+    if dados['usuario'] == 'admin' and dados['senha'] == '1234':
+
+        # Cria o token contendo usuário e tempo de expiração
+        token = jwt.encode({
+            'usuario': dados['usuario'],
+            'exp': datetime.datetime.utcnow() + datetime.timedelta(minutes=30)
+        }, app.config['SECRET_KEY'])
+
+        # Retorna o token gerado
+        return jsonify({
+            'token': token
+        })
+
+    # Retorna erro caso as credenciais estejam incorretas
+    return make_response(
+        'Usuário ou senha incorretos!',
+        401
+    )
+
+
+# Rota protegida (apenas para usuários autenticados)
+@app.route('/produtos', methods=['GET'])
+@token_requerido
+def listar_produtos():
+
+    # Lista simulando produtos cadastrados
+    produtos = [
+        {"id": 1, "nome": "Camiseta", "preco": 50.00},
+        {"id": 2, "nome": "Tênis", "preco": 120.00}
+    ]
+
+    # Retorna os produtos em formato JSON
+    return jsonify(produtos)
+
+
+# Rota para adicionar produto (restrito para administradores)
+@app.route('/produtos', methods=['POST'])
+@token_requerido
+def adicionar_produto():
+
+    # Verifica se o usuário autenticado é administrador
+    if request.user_data['usuario'] != 'admin':
+
+        # Retorna erro de permissão
+        return jsonify({
+            'mensagem': 'Ação não permitida!'
+        }), 403
+
+    # Recebe os dados do novo produto
+    novo_produto = request.get_json()
+
+    # Lógica para adicionar o produto
+
+    # Retorna mensagem de sucesso
+    return jsonify({
+        'mensagem': 'Produto adicionado com sucesso!'
+    }), 201
+
+
+# Rota para remover produto (restrito para administradores)
+@app.route('/produtos/<int:id>', methods=['DELETE'])
+@token_requerido
+def remover_produto(id):
+
+    # Verifica se o usuário autenticado é administrador
+    if request.user_data['usuario'] != 'admin':
+
+        # Retorna erro de permissão
+        return jsonify({
+            'mensagem': 'Ação não permitida!'
+        }), 403
+
+    # Lógica para remover o produto
+
+    # Retorna mensagem de sucesso
+    return jsonify({
+        'mensagem': 'Produto removido com sucesso!'
+    }), 200
+
+
+# Verifica se o arquivo está sendo executado diretamente
+if __name__ == '__main__':
+
+    # Inicia a aplicação Flask em modo de depuração
+    app.run(debug=True)
